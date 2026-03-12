@@ -7,6 +7,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
 
 class ContactController extends Controller
 {
@@ -15,12 +16,19 @@ class ContactController extends Controller
      */
     public function contactMe(Request $request)
     {
-        $request->validate([
+        $mailValidate = Validator::make($request->all(), [
             'name' => 'required|max:50',
             'email' => 'required|email',
             'message' => 'required|min:20',
             'file' => 'nullable|file|max:5120',
         ]);
+
+        if ($mailValidate->fails()) {
+            return response()->json([
+                'status' => false,
+                'errors' => $mailValidate->errors()->all(),
+            ], 422);
+        }
 
         try {
             $filePath = null;
@@ -38,10 +46,16 @@ class ContactController extends Controller
 
             Mail::to('humayun11998@gmail.com')->send(new ContactMe($user));
 
-            return redirect()->back()->with('success', 'Email sent with attachment!');
+            return response()->json([
+                'status' => true,
+                'message' => 'Successfully Send email'
+            ], 200);
         } catch (Exception $e) {
             Log::error('Mail Error: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Failed to send email');
+            return response()->json([
+                'status' => false,
+                'message' => 'Failed to send email'
+            ], 500);
         }
     }
 }
